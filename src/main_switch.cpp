@@ -1558,43 +1558,19 @@ int main(int argc, char** argv) {
             dialog->addButton(tr("pipensx/common/later"), [] {});
             dialog->open();
         }
-        // First-run: the method choice gates the app, so it comes first on a
-        // fresh install — nothing (not even the catalog disclaimer) is shown
-        // before it, and B is locked on it until a method is picked. Once the
-        // choice is saved, the disclaimer follows (non-cancelable: it guards
-        // the provider link step), then — for the server modes — the link
-        // screen.
-        if (!settings.get().firstRunCompleted) {
-            startupStage("first-run method choice");
-            pipensx::ui::showFirstRunChoice(
-                &settings, &manager,
-                [&settings, &manager, &ultraNxIndex](
-                    pipensx::DebridProviderKind provider, bool torrenting) {
-                    pipensx::ui::showCatalogDisclaimer(
-                        &settings, [&settings, &manager, &ultraNxIndex,
-                                    provider, torrenting] {
-                            const auto vals = settings.get();
-                            const bool needUltraNxLogin =
-                                vals.ultraNxEnabled &&
-                                vals.ultraNxAccessToken.empty();
-                            const bool needDebridLink =
-                                !torrenting &&
-                                provider != pipensx::DebridProviderKind::UltraNx;
-                            if (needUltraNxLogin) {
-                                brls::Application::pushActivity(
-                                    new pipensx::ui::UltraNxAccountActivity(
-                                        &settings, &manager, &ultraNxIndex,
-                                        {}));
-                            }
-                            if (needDebridLink)
-                                pipensx::ui::DebridLinkView::push(
-                                    &settings, &manager, provider);
-                        });
-                });
-        } else {
-            startupStage("catalog disclaimer");
-            pipensx::ui::showCatalogDisclaimer(&settings, [] {});
-        }
+        // Download sources are optional setup under Settings, not a startup
+        // gate. Preserve existing source choices and the catalog acknowledgement.
+        startupStage("catalog disclaimer");
+        pipensx::ui::showCatalogDisclaimer(&settings, [&settings] {
+            auto values = settings.get();
+            if (values.firstRunCompleted)
+                return;
+            values.firstRunCompleted = true;
+            std::string error;
+            if (!settings.update(values, error))
+                diagnostic_error("settings", "startup_completion", "error=%s",
+                                 error.c_str());
+        });
 
         if (!updatePendingFinish && settings.get().checkForUpdatesOnLaunch) {
             updater.checkAsync([](pipensx::UpdateCheckResult result) {

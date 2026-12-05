@@ -179,9 +179,8 @@ private:
             source_->refreshDetail();
     }
 
-    // Opens the same chooser the app shows on first launch, then follows the
-    // same post-choice step (the provider link screen) when the picked source
-    // still has no key. B pops back to Settings without changing anything.
+    // Optional download source chooser; opens the provider link screen when
+    // the picked source still has no key. B pops back to Settings unchanged.
     void openDownloadSource() {
         auto alive = alive_;
         FirstRunView::push(settings_, manager_,
