@@ -103,6 +103,7 @@ StorageSpaceSnapshot queryStorageSpace(const std::string& path);
 
 // Free space for stream-install commits. On Switch this is nsGetStorageSize for
 // SD or BuiltInUser; on PC it falls back to fallbackPath (same as download root).
+// Emulator previews query the virtual SD via statvfs and report NAND unavailable.
 StorageSpaceSnapshot queryInstallStorageSpace(
     install::InstallStorageTarget target, const std::string& fallbackPath);
 

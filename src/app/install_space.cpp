@@ -10,7 +10,7 @@
 #include <cstring>
 #include <limits>
 
-#ifdef __SWITCH__
+#if defined(__SWITCH__) && !defined(PIPENSX_EMULATOR_PREVIEW)
 #include <switch.h>
 #else
 #include <sys/statvfs.h>
@@ -348,7 +348,7 @@ StorageSpaceSnapshot queryInstallStorageSpace(
     if (gStorageOverrideSet)
         return gStorageOverride;
     StorageSpaceSnapshot result;
-#ifdef __SWITCH__
+#if defined(__SWITCH__) && !defined(PIPENSX_EMULATOR_PREVIEW)
     (void)fallbackPath;
     s64 total = 0;
     s64 free = 0;
@@ -369,9 +369,20 @@ StorageSpaceSnapshot queryInstallStorageSpace(
     result.totalBytes = static_cast<uint64_t>(total);
     result.freeBytes = static_cast<uint64_t>(free);
 #else
+#ifdef PIPENSX_EMULATOR_PREVIEW
+    // Ryubing lacks nsGetStorageSize (application-manager command 71).
+    // Query the mounted virtual SD filesystem, never pretend it is NAND.
+    if (target == install::InstallStorageTarget::Nand) {
+        result.error = "System memory capacity is unavailable in emulator preview.";
+        return result;
+    }
+    const char* storagePath = "sdmc:/";
+#else
     (void)target;
+    const char* storagePath = fallbackPath.c_str();
+#endif
     struct statvfs info {};
-    if (statvfs(fallbackPath.c_str(), &info) != 0) {
+    if (statvfs(storagePath, &info) != 0) {
         result.error = std::string("Unable to query storage: ") +
                        std::strerror(errno);
         return result;

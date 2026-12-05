@@ -106,8 +106,10 @@ unimplemented HID commands 101/141 and invalid-handle waits in Ryubing 1.4.0.
 Normal controller input is unchanged. Preview builds also report installed-title
 scans, native uninstalls and retro HOME application inspection as unavailable
 instead of calling the unsupported application-manager service. Cached icons
-can still be read. Native package installation and other console-specific
-operations require physical hardware validation. Keep Ignore Missing Services disabled for
+can still be read. Storage capacity uses statvfs on the virtual SD instead of
+nsGetStorageSize (command 71); NAND capacity is unavailable in preview.
+Native package installation and other console-specific operations require
+physical hardware validation. Keep Ignore Missing Services disabled for
 initial testing; other emulator limitations may still exist. Never distribute
 the preview NRO as the physical Switch build. `make switch` remains unchanged.
 
