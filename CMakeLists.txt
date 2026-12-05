@@ -10,6 +10,8 @@ option(PIPENSX_BUNDLE_CATALOG
     "Bundle catalog snapshot and metadata for offline first launch"
     OFF)
 
+option(PIPENSX_EMULATOR_PREVIEW "Disable unsupported hardware button events for emulator previews" OFF)
+
 set(BOREALIS_LIBRARY ${CMAKE_CURRENT_SOURCE_DIR}/vendor/borealis/library)
 set(PLATFORM_SWITCH ON CACHE BOOL "" FORCE)
 set(USE_DEKO3D ON CACHE BOOL "" FORCE)
@@ -63,6 +65,10 @@ set(APP_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.jpg)
 set(ROMFS_DIR ${CMAKE_BINARY_DIR}/romfs)
 
 add_subdirectory(vendor/borealis/library)
+if (PIPENSX_EMULATOR_PREVIEW)
+    include(scripts/emulator_preview.cmake)
+    pipensx_configure_emulator_preview()
+endif ()
 target_include_directories(borealis PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/vendor/glm
 )

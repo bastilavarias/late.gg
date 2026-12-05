@@ -8,13 +8,14 @@ PIPENSX_DAEMON_HEAP_MB ?= 32
 DEPLOY_CLEAN ?= 0
 DOCKER_SWITCH_IMAGE ?= devkitpro/devkita64:zstd
 
-.PHONY: help pc test switch switch-docker compdb hooks probe daemon clean audit deploy bot-deploy bot-run
+.PHONY: help pc test switch switch-preview switch-docker compdb hooks probe daemon clean audit deploy bot-deploy bot-run
 
 help:
 	@echo "pipensx build targets:"
 	@echo "  make pc            Build the portable command-line client"
 	@echo "  make test          Build and run the PC test suite"
 	@echo "  make switch        Build build-switch/pipensx.nro (host devkitPro)"
+	@echo "  make switch-preview Build build-switch-preview/pipensx.nro for emulator testing"
 	@echo "  make switch-docker Build build-switch/pipensx.nro inside Docker ($(DOCKER_SWITCH_IMAGE))"
 	@echo "  make compdb        Regenerate build-pc/compile_commands.json via bear"
 	@echo "  make hooks         Enable repo git hooks (.githooks/pre-commit)"
@@ -33,10 +34,15 @@ test:
 	$(MAKE) -f Makefile.pc test
 
 switch:
-	CMAKE_BIN="$(CMAKE_BIN)" \
+	PIPENSX_EMULATOR_PREVIEW=OFF CMAKE_BIN="$(CMAKE_BIN)" \
 	PIPENSX_METADATA_INDEX="$(PIPENSX_METADATA_INDEX)" \
 	PIPENSX_BUNDLE_CATALOG="$(PIPENSX_BUNDLE_CATALOG)" \
 	$(MAKE) -f Makefile.switch
+
+switch-preview:
+	BUILD_DIR="$(CURDIR)/build-switch-preview" PIPENSX_EMULATOR_PREVIEW=ON \
+	CMAKE_BIN="$(CMAKE_BIN)" PIPENSX_METADATA_INDEX="$(PIPENSX_METADATA_INDEX)" \
+	PIPENSX_BUNDLE_CATALOG="$(PIPENSX_BUNDLE_CATALOG)" $(MAKE) -f Makefile.switch
 
 switch-docker:
 	docker run --rm --pull=never --user "$$(id -u):$$(id -g)" \

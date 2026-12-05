@@ -97,6 +97,16 @@ make switch PIPENSX_METADATA_INDEX=/absolute/path/game_metadata_index.json
 The path is build input only. Do not copy or commit the dataset under
 `resources/catalog/`; that directory is ignored deliberately.
 
+## Emulator preview (Ryubing)
+
+With the same devkitPro environment, run `make switch-preview` and load
+`build-switch-preview/pipensx.nro` directly in the emulator. This separate
+build skips Borealis' Home/Capture system-button event thread, which triggers
+unimplemented HID commands 101/141 and invalid-handle waits in Ryubing 1.4.0.
+Normal controller input is unchanged. Keep Ignore Missing Services disabled for
+initial testing; other emulator limitations may still exist. Never distribute
+the preview NRO as the physical Switch build. `make switch` remains unchanged.
+
 ## Deploy over MTP
 
 The deployment helper requires `gio` and an explicit target. By default it

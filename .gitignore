@@ -16,6 +16,7 @@
 # Build directories
 build_switch/
 build-switch/
+build-switch-preview/
 build-pc/
 
 # LSP / code intelligence
