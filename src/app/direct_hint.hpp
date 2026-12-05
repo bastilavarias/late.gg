@@ -85,7 +85,9 @@ inline DirectHint classifyDirectHint(std::string_view timeZone,
 }
 
 inline std::string consoleTimeZone() {
-#ifdef __SWITCH__
+    // Ryubing lacks setsys command 53. An unknown zone already falls
+    // back to language in classifyDirectHint; do not invent a region.
+#if defined(__SWITCH__) && !defined(PIPENSX_EMULATOR_PREVIEW)
     TimeLocationName location{};
     if (R_SUCCEEDED(setsysGetDeviceTimeZoneLocationName(&location)) &&
         location.name[0] != '\0') {

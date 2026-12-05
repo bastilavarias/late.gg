@@ -108,6 +108,8 @@ scans, native uninstalls and retro HOME application inspection as unavailable
 instead of calling the unsupported application-manager service. Cached icons
 can still be read. Storage capacity uses statvfs on the virtual SD instead of
 nsGetStorageSize (command 71); NAND capacity is unavailable in preview.
+First-run hints fall back to language rather than querying the unsupported
+system time-zone service (setsys command 53).
 Native package installation and other console-specific operations require
 physical hardware validation. Keep Ignore Missing Services disabled for
 initial testing; other emulator limitations may still exist. Never distribute
