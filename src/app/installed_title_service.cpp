@@ -159,6 +159,10 @@ bool InstalledTitleService::uninstall(const std::string& titleId,
                                       std::string& refreshError) {
     error.clear();
     refreshError.clear();
+#ifdef PIPENSX_EMULATOR_PREVIEW
+    error = "Uninstall is unavailable in emulator preview.";
+    return false;
+#endif
     uint64_t applicationId = 0;
     if (!parseTitleId(titleId, applicationId)) {
         error = "Invalid title id.";
@@ -227,7 +231,7 @@ bool InstalledTitleService::readControlIcon(const std::string& titleId,
         return false;
     }
     const std::string upper = formatTitleId(applicationId);
-#ifdef __SWITCH__
+#if defined(__SWITCH__) && !defined(PIPENSX_EMULATOR_PREVIEW)
     auto control = std::make_unique<NsApplicationControlData>();
     std::memset(control.get(), 0, sizeof(*control));
     u64 actualSize = 0;
@@ -315,6 +319,12 @@ void InstalledTitleService::injectDlcTitleIds(
 }
 
 bool InstalledTitleService::refresh(std::string& error) {
+#ifdef PIPENSX_EMULATOR_PREVIEW
+    // Ryubing does not implement nsListApplicationRecord. Report the
+    // unavailable scan rather than fabricating an empty installed library.
+    error = "Installed title scanning is unavailable in emulator preview.";
+    return false;
+#endif
     std::lock_guard<std::mutex> refreshLock(refreshMutex_);
     const uint64_t startedMs = now_ms();
     error.clear();

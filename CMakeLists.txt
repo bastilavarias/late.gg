@@ -349,6 +349,9 @@ target_compile_definitions(pipensx PRIVATE
     USE_MBEDTLS
     PIPENSX_VERSION="${PIPENSX_VERSION}"
 )
+if (PIPENSX_EMULATOR_PREVIEW)
+    target_compile_definitions(pipensx PRIVATE PIPENSX_EMULATOR_PREVIEW=1)
+endif ()
 target_compile_options(pipensx PRIVATE
     -Wall
     -Wextra

@@ -449,6 +449,9 @@ std::string contentText(const NcmContentId &id) {
 }
 bool inspectInstalled(uint64_t id, std::string &fingerprint, std::string &error) {
     fingerprint.clear();
+#ifdef PIPENSX_EMULATOR_PREVIEW
+    return fail(error, "HOME application inspection is unavailable in emulator preview.");
+#endif
     bool registered = false, foreign = false, complete = false;
     for (s32 offset = 0; offset < 16384; offset += 64) {
         std::array<NsApplicationRecord, 64> records{};
