@@ -45,7 +45,7 @@ constexpr size_t kAppletImageCacheBytes = 24 * 1024 * 1024;
 constexpr size_t kInstallImageCacheBytes = 24 * 1024 * 1024;
 constexpr size_t kAppletInstallImageCacheBytes = 8 * 1024 * 1024;
 constexpr uint64_t kImageRetryDelayMs = 30 * 1000;
-constexpr size_t kImageNetworkWorkerCount = 2;
+constexpr size_t kImageNetworkWorkerCount = 4;
 constexpr size_t kMaxQueuedImageRequests = 64;
 // Per-connection receive cap while a torrent is transferring: covers keep
 // arriving, they just stop competing with the swarm for the link. Ceiling is
@@ -1847,8 +1847,21 @@ void GameMetadataService::dropMemoryImageCache() const {
     imageReady_.notify_all();
 }
 
-void GameMetadataService::setImageNetwork(ImageNetwork mode) const {
-    imageNetwork_.store(mode, std::memory_order_relaxed);
+void GameMetadataService::setImageNetwork(ImageNetwork mode,
+                                         size_t concurrency) const {
+    concurrency = std::clamp(concurrency, size_t{1}, kImageNetworkWorkerCount);
+    // Preserve the previous aggregate bandwidth ceiling during transfers.
+    if (mode != ImageNetwork::Full)
+        concurrency = std::min(concurrency, size_t{2});
+    {
+        std::lock_guard<std::mutex> lock(imageMutex_);
+        if (imageNetwork_.load(std::memory_order_relaxed) == mode &&
+            imageNetworkConcurrency_ == concurrency)
+            return;
+        imageNetwork_.store(mode, std::memory_order_relaxed);
+        imageNetworkConcurrency_ = concurrency;
+    }
+    imageReady_.notify_all();
 }
 
 size_t GameMetadataService::recommendedImageCacheBudget(
@@ -2190,26 +2203,34 @@ void GameMetadataService::imageNetworkWorkerMain() const {
         {
             std::unique_lock<std::mutex> lock(imageMutex_);
             imageReady_.wait(lock, [this] {
-                return stoppingImages_ || !imageNetworkQueue_.empty();
+                return stoppingImages_ ||
+                    (!imageNetworkQueue_.empty() &&
+                     imageNetworkActive_ < imageNetworkConcurrency_);
             });
             if (stoppingImages_)
                 return;
             if (!popImageJobLocked(imageNetworkQueue_, job))
                 continue;
+            ++imageNetworkActive_;
         }
         job.downloaded = true;
-        if (!fetchImageNetwork(job.url, job.bytes, job.error,
-                               job.cancelled.get()))
+        if (imageNetwork_.load(std::memory_order_relaxed) == ImageNetwork::Off) {
+            job.error = "Image network is off.";
             job.bytes.clear();
+        } else if (!fetchImageNetwork(job.url, job.bytes, job.error,
+                                      job.cancelled.get())) {
+            job.bytes.clear();
+        }
         {
             std::lock_guard<std::mutex> lock(imageMutex_);
+            --imageNetworkActive_;
             const std::string key = imageCacheKey(job.url, job.maxDim);
             auto request = imageRequests_.find(key);
-            if (request == imageRequests_.end() ||
-                request->second.id != job.id)
-                continue;
-            request->second.inFlight = false;
-            imageLocalQueue_.push_back(std::move(job));
+            if (request != imageRequests_.end() &&
+                request->second.id == job.id) {
+                request->second.inFlight = false;
+                imageLocalQueue_.push_back(std::move(job));
+            }
         }
         imageReady_.notify_all();
     }

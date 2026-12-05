@@ -949,10 +949,14 @@ int main(int argc, char** argv) {
         manager.setKeepUncachedDebrid(settings.get().keepUncachedDebrid);
         manager.setTorrentingEnabled(settings.get().torrentingEnabled);
         manager.setLiveSeedingEnabled(settings.get().liveSeedingEnabled);
+        const bool startupTransfer = manager.hasActiveTransfer();
+        const bool startupInstall = manager.hasActiveInstallation();
         metadata.setImageNetwork(
-            manager.hasActiveTransfer()
+            startupTransfer || startupInstall
                 ? GameMetadataService::ImageNetwork::Throttled
-                : GameMetadataService::ImageNetwork::Full);
+                : GameMetadataService::ImageNetwork::Full,
+            GameMetadataService::recommendedImageNetworkConcurrency(
+                applicationMode, startupTransfer, startupInstall));
 
         UpdateService updater(activeNroPath);
         std::atomic<uint64_t> remoteUpdateQuitAtMs{0};
@@ -1794,9 +1798,11 @@ int main(int argc, char** argv) {
                     activeTransfer);
 
                 metadata.setImageNetwork(
-                    activeTransfer
+                    activeTransfer || installActive
                         ? GameMetadataService::ImageNetwork::Throttled
-                        : GameMetadataService::ImageNetwork::Full);
+                        : GameMetadataService::ImageNetwork::Full,
+                    GameMetadataService::recommendedImageNetworkConcurrency(
+                        applicationMode, activeTransfer, installActive));
             }
             beginImageUploadFrame();
             if (!brls::Application::mainLoop())

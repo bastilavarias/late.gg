@@ -1996,6 +1996,93 @@ void testImageMemoryCache() {
     rmdir(root.c_str());
 }
 
+void testAdaptiveImageNetworkConcurrency() {
+    using Mode = GameMetadataService::ImageNetwork;
+    static_assert(GameMetadataService::recommendedImageNetworkConcurrency(true, false, false) == 4);
+    static_assert(GameMetadataService::recommendedImageNetworkConcurrency(false, false, false) == 2);
+    static_assert(GameMetadataService::recommendedImageNetworkConcurrency(true, true, false) == 2);
+    static_assert(GameMetadataService::recommendedImageNetworkConcurrency(true, true, true) == 1);
+    static_assert(GameMetadataService::recommendedImageNetworkConcurrency(false, true, true) == 1);
+
+    char directory[] = "/tmp/pipensx-image-concurrency-XXXXXX";
+    assert(mkdtemp(directory));
+    const std::string root = directory;
+    std::mutex mutex;
+    std::condition_variable ready;
+    size_t started = 0, active = 0, completed = 0, permits = 0;
+    bool drain = false;
+    GameMetadataService::ImageFetcher fetcher =
+        [&](const std::string&, size_t, std::vector<uint8_t>&,
+            std::string& error, const std::atomic<bool>*) {
+            std::unique_lock<std::mutex> lock(mutex);
+            ++started;
+            ++active;
+            ready.notify_all();
+            ready.wait(lock, [&] { return drain || permits != 0; });
+            if (!drain)
+                --permits;
+            --active;
+            ready.notify_all();
+            error = "intentional test fetch failure";
+            return false;
+        };
+    {
+        GameMetadataService service(root, root + "/missing.json", {},
+                                    {}, std::move(fetcher));
+        service.setImageNetwork(Mode::Full, 2);
+        for (size_t i = 0; i < 8; ++i) {
+            service.requestImage("https://example.invalid/worker-" +
+                std::to_string(i) + ".png", [&](GameMetadataService::ImageData) {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    ++completed;
+                    ready.notify_all();
+                });
+        }
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            assert(ready.wait_for(lock, std::chrono::seconds(5),
+                                  [&] { return started >= 2; }));
+            assert(started == 2 && active == 2);
+        }
+        service.setImageNetwork(Mode::Full, 4);
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            assert(ready.wait_for(lock, std::chrono::seconds(5),
+                                  [&] { return started >= 4; }));
+            assert(started == 4 && active == 4);
+        }
+        service.setImageNetwork(Mode::Throttled, 1);
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            permits = 3;
+            ready.notify_all();
+            assert(ready.wait_for(lock, std::chrono::seconds(5),
+                                  [&] { return completed >= 3; }));
+            assert(started == 4 && active == 1);
+            permits = 1;
+            ready.notify_all();
+            assert(ready.wait_for(lock, std::chrono::seconds(5),
+                                  [&] { return started >= 5; }));
+            assert(started == 5 && active == 1);
+        }
+        service.setImageNetwork(Mode::Full, 4);
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            assert(ready.wait_for(lock, std::chrono::seconds(5),
+                                  [&] { return started == 8; }));
+            assert(active == 4);
+            drain = true;
+            ready.notify_all();
+            assert(ready.wait_for(lock, std::chrono::seconds(5),
+                                  [&] { return completed == 8; }));
+        }
+    }
+    rmdir((root + "/catalog/metadata").c_str());
+    rmdir((root + "/catalog/images").c_str());
+    rmdir((root + "/catalog").c_str());
+    rmdir(root.c_str());
+}
+
 void testImageCacheBudgetAndLru() {
     constexpr uint64_t MiB = 1024 * 1024;
     assert(GameMetadataService::recommendedImageCacheBudget(
@@ -4191,6 +4278,7 @@ int main() {
     testAsyncImageDiskCache();
     testOversizedImageRejectedBeforeDecode();
     testImageMemoryCache();
+    testAdaptiveImageNetworkConcurrency();
     testImageCacheBudgetAndLru();
     testBoxartCrop();
     testImageSizeClassesCacheSeparately();

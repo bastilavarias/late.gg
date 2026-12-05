@@ -230,7 +230,12 @@ public:
         // Cache-only. Nothing uncached ever reaches the network on PC.
         Off,
     };
-    void setImageNetwork(ImageNetwork mode) const;
+    // A bounded worker pool; in-flight requests finish when the limit drops.
+    static constexpr size_t recommendedImageNetworkConcurrency(
+        bool applicationMode, bool transferActive, bool installActive) {
+        return installActive ? 1 : (!applicationMode || transferActive ? 2 : 4);
+    }
+    void setImageNetwork(ImageNetwork mode, size_t concurrency = 2) const;
     bool clearImageCache(std::string& error) const;
 
     size_t size() const { return index_->byInfoHash.size(); }
@@ -361,6 +366,10 @@ private:
     mutable std::unordered_map<std::string, uint64_t> imageRetryAfter_;
     mutable std::thread imageLocalWorker_;
     mutable std::vector<std::thread> imageNetworkWorkers_;
+    // Protected by imageMutex_; count every claimed network job until it
+    // finishes, even when its UI request was cancelled while downloading.
+    mutable size_t imageNetworkConcurrency_ = 2;
+    mutable size_t imageNetworkActive_ = 0;
     mutable size_t imageCacheBytes_ = 0;
     mutable size_t imageCacheBudgetBytes_ = 96 * 1024 * 1024;
     mutable uint64_t imageRequestId_ = 0;
