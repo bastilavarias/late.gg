@@ -12,14 +12,20 @@ using Json = nlohmann::json;
 
 const std::unordered_set<std::string> kAllowedKeys = {
     "maxActiveDownloads", "streamSelection",   "installLocation",
+#ifndef LATEGG_DIRECT_ONLY
     "debridProvider",     "torboxApiKey",      "realdebridApiKey",
-    "alldebridApiKey",    "torrserverUrl",     "proxyUrl",
+    "alldebridApiKey",    "torrserverUrl",
     "ultraNxEnabled",     "ultraNxUsername",   "ultraNxPassword",
+#endif
+    "proxyUrl",
     "catalogSourceUrl",
     "catalogFilter",      "refreshCatalogOnLaunch",
     "extendedTelemetry",
     "language",
-    "torrentingEnabled", "liveSeedingEnabled", "keepUncachedDebrid",
+#ifndef LATEGG_DIRECT_ONLY
+    "torrentingEnabled", "keepUncachedDebrid",
+#endif
+    "liveSeedingEnabled",
     "showCompletedDownloads", "blankScreenDuringTransfers", "sleepAfterDownloads",
     "screenSaverEnabled", "confirmExit", "warnOnActiveDownload", "theme", "themeAccent",
 };
@@ -61,7 +67,9 @@ std::string companionSettingsJson(const AppSettingsData& values) {
     j["themeAccent"] = values.themeAccent;
     j["torrentingEnabled"] = values.torrentingEnabled;
     j["liveSeedingEnabled"] = values.liveSeedingEnabled;
+#ifndef LATEGG_DIRECT_ONLY
     j["keepUncachedDebrid"] = values.keepUncachedDebrid;
+#endif
     j["showCompletedDownloads"] = values.showCompletedDownloads;
     j["blankScreenDuringTransfers"] = values.blankScreenDuringTransfers;
     j["sleepAfterDownloads"] = values.sleepAfterDownloads;
@@ -71,6 +79,7 @@ std::string companionSettingsJson(const AppSettingsData& values) {
     j["maxActiveDownloads"] = values.maxActiveDownloads;
     j["streamSelection"] = streamSelectionJson(values.streamSelection);
     j["installLocation"] = installLocationJson(values.installLocation);
+#ifndef LATEGG_DIRECT_ONLY
     j["debridProvider"] = debridProviderJson(values.debridProvider);
     j["torboxConfigured"] = !values.torboxApiKey.empty();
     j["realdebridConfigured"] = !values.realdebridApiKey.empty();
@@ -80,6 +89,7 @@ std::string companionSettingsJson(const AppSettingsData& values) {
     j["ultraNxConfigured"] = !values.ultraNxPassword.empty() ||
                              !values.ultraNxAccessToken.empty();
     j["torrserverUrl"] = values.torrserverUrl;
+#endif
     j["proxyUrl"] = values.proxyUrl;
     j["catalogSourceUrl"] = values.catalogSourceUrl;
     j["catalogFilter"] = catalogFilterJson(values.catalogFilter);

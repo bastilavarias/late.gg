@@ -949,7 +949,6 @@ int main(int argc, char** argv) {
         manager.setKeepUncachedDebrid(settings.get().keepUncachedDebrid);
         manager.setTorrentingEnabled(settings.get().torrentingEnabled);
         manager.setLiveSeedingEnabled(settings.get().liveSeedingEnabled);
-        pipensx::ui::refreshPendingDebridAsync(&settings, &manager);
         metadata.setImageNetwork(
             manager.hasActiveTransfer()
                 ? GameMetadataService::ImageNetwork::Throttled
@@ -2092,8 +2091,6 @@ int main(int argc, char** argv) {
                 displayNowMs);
             const bool resumed = resumeSignal.resumed;
             resumeSignal.resumed = false;
-            if (resumed)
-                pipensx::ui::refreshPendingDebridAsync(&settings, &manager);
             if (hasInput || resumed) lastInputMs = displayNowMs;
             if (saverOpen && ((hasInput && !wakeInputGuard.blocking()) || resumed)) {
                 wakeInputGuard.begin(displayNowMs);

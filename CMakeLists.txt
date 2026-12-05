@@ -347,6 +347,7 @@ target_include_directories(pipensx PRIVATE
 target_compile_definitions(pipensx PRIVATE
     __SWITCH__
     USE_MBEDTLS
+    LATEGG_DIRECT_ONLY=1
     PIPENSX_VERSION="${PIPENSX_VERSION}"
 )
 if (PIPENSX_EMULATOR_PREVIEW)

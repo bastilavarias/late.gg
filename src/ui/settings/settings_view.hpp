@@ -112,9 +112,7 @@ private:
                 created = new DownloadsPanel(settings_, manager_);
                 break;
             case SettingsSection::Source:
-                created = source_ = new SourcePanel(
-                    settings_, manager_, [this] { openDownloadSource(); },
-                    ultraNxIndex_);
+                created = new SourcePanel();
                 break;
             case SettingsSection::Network:
                 created = new NetworkPanel(settings_, manager_, webServer_,
@@ -175,52 +173,6 @@ private:
         manager_->setAlldebridApiKey(values.alldebridApiKey);
         manager_->setActiveDebridProvider(values.debridProvider);
         manager_->setKeepUncachedDebrid(values.keepUncachedDebrid);
-        if (source_)
-            source_->refreshDetail();
-    }
-
-    // Optional download source chooser; opens the provider link screen when
-    // the picked source still has no key. B pops back to Settings unchanged.
-    void openDownloadSource() {
-        auto alive = alive_;
-        FirstRunView::push(settings_, manager_,
-            [this, alive](DebridProviderKind provider, bool torrenting) {
-                if (!alive->load())
-                    return;
-                applyValues();
-                const auto vals = settings_->get();
-                const bool needUltraNxLogin =
-                    vals.ultraNxEnabled && vals.ultraNxAccessToken.empty() &&
-                    ultraNxIndex_ != nullptr;
-                const bool needDebridLink =
-                    !torrenting &&
-                    provider != DebridProviderKind::UltraNx &&
-                    activeDebridKey(vals).empty();
-                if (vals.ultraNxEnabled && ultraNxIndex_ &&
-                    ultraNxIndex_->count() == 0) {
-                    std::string loadErr;
-                    if (!ultraNxIndex_->load(loadErr) && !needUltraNxLogin) {
-                        refreshUltraNxIndexAsync(
-                            settings_, ultraNxIndex_, alive_,
-                            [this, alive](bool, const std::string&) {
-                                if (alive->load())
-                                    applyValues();
-                            });
-                    }
-                }
-                if (needUltraNxLogin) {
-                    brls::Application::pushActivity(
-                        new UltraNxAccountActivity(
-                            settings_, manager_, ultraNxIndex_,
-                            [this, alive] {
-                                if (alive->load())
-                                    applyValues();
-                            }));
-                }
-                if (needDebridLink)
-                    DebridLinkView::push(settings_, manager_, provider);
-            },
-            /*lockBack=*/false);
     }
 
     AppSettings* settings_;
@@ -238,7 +190,6 @@ private:
     SettingsSidebar* sidebar_ = nullptr;
     brls::Box* host_ = nullptr;
     SettingsPanel* panels_[kSettingsSectionCount] = {};
-    SourcePanel* source_ = nullptr;
     SettingsSection activeSection_ = SettingsSection::General;
 };
 

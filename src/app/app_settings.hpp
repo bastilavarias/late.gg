@@ -134,12 +134,14 @@ struct AppSettingsData {
     // Debrid: transfers are fetched over HTTP(S) from a server instead of from
     // peers — TorBox / Real-Debrid / AllDebrid hosted, or a TorrServer the
     // user runs on their own LAN.
-    // A fresh install starts debrid-first, so torrenting is off until the user
-    // opts in; settings files older than v3 predate the switch and are
-    // migrated to true so an upgrade does not silently stop them. The key and
-    // the address are stored in the clear, like webServerPin — the SD card
-    // offers nothing better to hide them behind.
+    // late.gg enables direct transfers. The legacy PC test configuration
+    // retains the upstream default; obsolete provider fields remain readable
+    // only for settings compatibility.
+#ifdef LATEGG_DIRECT_ONLY
+    bool torrentingEnabled = true;
+#else
     bool torrentingEnabled = false;
+#endif
     bool liveSeedingEnabled = true;
     bool seedingNoticeAcknowledged = false;
     std::string torboxApiKey;
@@ -172,6 +174,22 @@ struct AppSettingsData {
         return !(*this == other);
     }
 };
+
+// late.gg ships only direct peer-to-peer transfers. Legacy fields remain
+// readable for settings/queue compatibility, but cannot activate providers.
+inline void enforceDirectOnly(AppSettingsData& values) {
+    values.torrentingEnabled = true;
+    values.keepUncachedDebrid = false;
+    values.ultraNxEnabled = false;
+    values.catalogUltraNxOnly = false;
+    values.torboxApiKey.clear();
+    values.torrserverUrl.clear();
+    values.realdebridApiKey.clear();
+    values.alldebridApiKey.clear();
+    values.ultraNxUsername.clear();
+    values.ultraNxPassword.clear();
+    values.ultraNxAccessToken.clear();
+}
 
 // Supported values for AppSettingsData::language, in the order the Settings
 // selector lists them. Anything else is rejected at parse time, so a hand-edited

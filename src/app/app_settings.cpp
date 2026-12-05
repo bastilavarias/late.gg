@@ -610,10 +610,15 @@ bool AppSettings::load(std::string& error) {
     AppSettingsData parsed;
     if (!parseSettings(buffer.str(), parsed, error))
         return false;
-    if (ensureWebPin(parsed)) {
-        // Persist the generated PIN when possible, but keep the parsed file
-        // in memory either way — a full/RO SD must not discard the rest of
-        // the settings the user already had.
+    bool sourceChanged = false;
+#ifdef LATEGG_DIRECT_ONLY
+    const auto before = parsed;
+    enforceDirectOnly(parsed);
+    sourceChanged = parsed != before;
+#endif
+    if (ensureWebPin(parsed) || sourceChanged) {
+        // Persist the generated PIN and direct-only migration when possible.
+        // Keep the safe effective settings even if the SD is read-only.
         std::string writeError;
         if (!write(parsed, writeError)) {
             diagnostic_error("settings", "web_pin", "error=%s",
@@ -662,6 +667,9 @@ bool AppSettings::write(const AppSettingsData& values,
 
 bool AppSettings::update(const AppSettingsData& values, std::string& error) {
     AppSettingsData next = values;
+#ifdef LATEGG_DIRECT_ONLY
+    enforceDirectOnly(next);
+#endif
     if (!isSupportedThemeAccent(next.themeAccent)) {
         error = "Unsupported theme accent.";
         return false;

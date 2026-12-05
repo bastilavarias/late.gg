@@ -1150,6 +1150,10 @@ bool DownloadManager::importTorrentActions(
 
 bool DownloadManager::importDebrid(const DebridImport& import,
                                     std::string& taskId, std::string& error, bool requireNewTask) {
+#ifdef LATEGG_DIRECT_ONLY
+    error = "Only direct BitTorrent transfers are supported.";
+    return false;
+#endif
     if (import.infoHash.size() != 40) {
         error = "Invalid torrent hash for the debrid task.";
         return false;
@@ -1421,6 +1425,10 @@ void DownloadManager::setUltraNxCredentials(
 }
 
 std::string DownloadManager::apiKeyFor(DebridProviderKind provider) const {
+#ifdef LATEGG_DIRECT_ONLY
+    (void)provider;
+    return {};
+#endif
     if (provider == DebridProviderKind::TorrServer)
         return torrserverUrl_;
     if (provider == DebridProviderKind::RealDebrid)
@@ -1539,7 +1547,12 @@ std::string DownloadManager::torboxApiKey() const {
 }
 
 void DownloadManager::setTorrentingEnabled(bool enabled) {
+#ifdef LATEGG_DIRECT_ONLY
+    (void)enabled;
+    torrentingEnabled_.store(true);
+#else
     torrentingEnabled_.store(enabled);
+#endif
     condition_.notify_all();
 }
 
@@ -3162,7 +3175,17 @@ void DownloadManager::runTask(RunnerSlot* slot, ClaimedTask claim) {
         return;
     }
     if (claim.source == TaskSource::Debrid) {
+#ifdef LATEGG_DIRECT_ONLY
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (DownloadTask* task = findLocked(claim.id)) {
+            task->status = DownloadStatus::Error;
+            task->error = "Legacy provider unavailable; add an authorized torrent instead.";
+            task->speedBytesPerSecond = 0;
+            persistState(lock);
+        }
+#else
         runDebridTask(claim);
+#endif
         return;
     }
 

@@ -475,6 +475,11 @@ $(BUILD_DIR)/tests/test_app_settings: tests/test_app_settings.cpp src/app/app_se
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ $^
 
+$(BUILD_DIR)/tests/test_direct_only_policy: tests/test_direct_only_policy.cpp src/app/app_settings.cpp \
+		src/app/companion_settings.cpp $(BUILD_DIR)/src/core/util.o
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -DLATEGG_DIRECT_ONLY=1 -Isrc -o $@ $^
+
 $(BUILD_DIR)/tests/test_ui_thread_call: tests/test_ui_thread_call.cpp src/app/ui_thread_call.hpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ $<

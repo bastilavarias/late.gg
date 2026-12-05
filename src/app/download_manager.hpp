@@ -678,7 +678,11 @@ private:
     // caller can configure the manager, so a restored Queued torrent task is
     // eligible for pickup during that window — defaulting to true would let it
     // reach a tracker on a console where the user has torrenting disabled.
+#ifdef LATEGG_DIRECT_ONLY
+    std::atomic<bool> torrentingEnabled_{true};
+#else
     std::atomic<bool> torrentingEnabled_{false};
+#endif
     std::atomic<bool> liveSeedingEnabled_{true};
 
     mutable std::mutex mutex_;
